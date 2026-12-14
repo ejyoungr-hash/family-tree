@@ -383,6 +383,30 @@ document.addEventListener('click',e=>{
  if(info){e.stopPropagation();details(+info.dataset.info);return}
  const el=e.target.closest('[data-id]');if(el&&DATA&&!el.closest('#sheet'))go(+el.dataset.id);
 });
-</script><div id="view-counter" style="position:fixed;top:6px;left:8px;z-index:99999;font-size:12px;color:#888;background:rgba(255,255,255,.85);padding:2px 6px;border-radius:8px;">Views: <span id="view-count">&hellip;</span></div>
-<script>(function(){var el=document.getElementById('view-count');if(!el)return;var c=new AbortController();var t=setTimeout(function(){c.abort()},15000);fetch('https://countapi.mileshilliard.com/api/v1/hit/ejyoungr-hash-family-tree',{signal:c.signal}).then(function(r){return r.json()}).then(function(d){clearTimeout(t);el.textContent=Number(d.value).toLocaleString()}).catch(function(){clearTimeout(t);el.textContent='\u2013'})})();</script>
+</script><!-- Visit + location counter (published copy only, no signup). Privacy: visitor IP is sent to ipapi.co for approximate country/state/city only; IP is never stored or displayed here, only aggregate counts per place via countapi. -->
+<div id="view-counter" style="position:fixed;top:6px;left:8px;z-index:99999;font-size:12px;line-height:1.35;color:#888;background:rgba(255,255,255,.85);padding:2px 6px;border-radius:8px;">Views: <span id="view-count">&hellip;</span><div id="view-loc" style="font-size:11px;"></div></div>
+<script>(function(){
+function hit(key){var c=new AbortController();var t=setTimeout(function(){c.abort()},15000);return fetch('https://countapi.mileshilliard.com/api/v1/hit/'+key,{signal:c.signal}).then(function(r){return r.json()}).then(function(d){clearTimeout(t);return Number(d.value)}).catch(function(){clearTimeout(t);return null})}
+function slug(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60)}
+var el=document.getElementById('view-count');
+if(el)hit('ejyoungr-hash-family-tree').then(function(v){el.textContent=v==null?'\u2013':v.toLocaleString()});
+var loc=document.getElementById('view-loc');if(!loc)return;
+var c2=new AbortController();var t2=setTimeout(function(){c2.abort()},8000);
+fetch('https://ipapi.co/json/',{signal:c2.signal}).then(function(r){return r.json()}).then(function(d){
+ clearTimeout(t2);
+ var country=slug(d.country_code||d.country),region=slug(d.region),city=slug(d.city);
+ if(!country)return;
+ var jobs=[hit('ejyoungr-hash-family-tree-country-'+country)];
+ if(region)jobs.push(hit('ejyoungr-hash-family-tree-state-'+country+'-'+region));else jobs.push(Promise.resolve(null));
+ if(city)jobs.push(hit('ejyoungr-hash-family-tree-city-'+country+'-'+(region?region+'-':'')+city));else jobs.push(Promise.resolve(null));
+ return Promise.all(jobs).then(function(v){
+  var parts=[];
+  var clabel=String(d.country_code||d.country||'').replace(/[<>&"]/g,'').slice(0,8);
+  if(v[0]!=null)parts.push(clabel+': '+v[0].toLocaleString());
+  if(region&&v[1]!=null)parts.push(String(d.region).replace(/[<>&"]/g,'').slice(0,40)+': '+v[1].toLocaleString());
+  if(city&&v[2]!=null)parts.push(String(d.city).replace(/[<>&"]/g,'').slice(0,40)+': '+v[2].toLocaleString());
+  loc.textContent=parts.join(' \u00b7 ');
+ });
+}).catch(function(){clearTimeout(t2)});
+})();</script>
 </body></html>

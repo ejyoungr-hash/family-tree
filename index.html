@@ -383,29 +383,59 @@ document.addEventListener('click',e=>{
  if(info){e.stopPropagation();details(+info.dataset.info);return}
  const el=e.target.closest('[data-id]');if(el&&DATA&&!el.closest('#sheet'))go(+el.dataset.id);
 });
-</script><!-- Visit + location counter (published copy only, no signup). Privacy: visitor IP is sent to ipapi.co for approximate country/state/city only; IP is never stored or displayed here, only aggregate counts per place via countapi. -->
+</script><!-- Visit + location counter (published copy only, no signup). Privacy: visitor IP is sent to ipapi.co for approximate country/state/city only; IP is never stored or displayed here, only aggregate counts per general place (city/state/country, no addresses) via countapi. Known locations are seeded below so every visitor sees all of them; a new visitor location is merged in live. -->
 <div id="view-counter" style="position:fixed;bottom:6px;right:8px;text-align:right;z-index:99999;font-size:12px;line-height:1.35;color:#888;background:rgba(255,255,255,.85);padding:2px 6px;border-radius:8px;">Views: <span id="view-count">&hellip;</span><div id="view-loc" style="font-size:11px;"></div></div>
 <script>(function(){
-function hit(key){var c=new AbortController();var t=setTimeout(function(){c.abort()},15000);return fetch('https://countapi.mileshilliard.com/api/v1/hit/'+key,{signal:c.signal}).then(function(r){return r.json()}).then(function(d){clearTimeout(t);return Number(d.value)}).catch(function(){clearTimeout(t);return null})}
+function req(kind,key){var c=new AbortController();var t=setTimeout(function(){c.abort()},15000);return fetch('https://countapi.mileshilliard.com/api/v1/'+kind+'/'+key,{signal:c.signal}).then(function(r){return r.json()}).then(function(d){clearTimeout(t);return d&&d.value!=null?Number(d.value):null}).catch(function(){clearTimeout(t);return null})}
+function hit(key){return req('hit',key)}
+function get(key){return req('get',key)}
 function slug(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60)}
+function clean(s,n){return String(s||'').replace(/[<>&"]/g,'').trim().slice(0,n||40)}
+var BASE='ejyoungr-hash-family-tree';
 var el=document.getElementById('view-count');
-if(el)hit('ejyoungr-hash-family-tree').then(function(v){el.textContent=v==null?'\u2013':v.toLocaleString()});
+if(el)hit(BASE).then(function(v){el.textContent=v==null?'\u2013':v.toLocaleString()});
 var loc=document.getElementById('view-loc');if(!loc)return;
+// All known locations, shown to everyone. Add new places here on future syncs;
+// counts themselves live in countapi and persist between syncs.
+var seeds=[
+ {label:'Dallas, Texas',key:BASE+'-city-us-texas-dallas'},
+ {label:'Connecticut',key:BASE+'-state-us-connecticut'}
+];
+var entries={}; // key -> {label,value}
+seeds.forEach(function(s){entries[s.key]={label:s.label,value:null}});
+var countryLine=null;
+function render(){
+ var list=Object.keys(entries).map(function(k){return entries[k]}).filter(function(e){return e.value!=null});
+ list.sort(function(a,b){return b.value-a.value||a.label.localeCompare(b.label)});
+ loc.textContent='';
+ if(countryLine){var cd=document.createElement('div');cd.textContent=countryLine;loc.appendChild(cd)}
+ list.forEach(function(e){var d=document.createElement('div');d.textContent=e.label+': '+e.value.toLocaleString();loc.appendChild(d)});
+}
+// Seed counts (read-only, no increment) so all locations show to everyone.
+Promise.all(seeds.map(function(s){return get(s.key).then(function(v){if(v!=null&&entries[s.key])entries[s.key].value=v})})).then(render);
+// Current visitor: hit country/state/city, merge their place into the list.
 var c2=new AbortController();var t2=setTimeout(function(){c2.abort()},8000);
 fetch('https://ipapi.co/json/',{signal:c2.signal}).then(function(r){return r.json()}).then(function(d){
  clearTimeout(t2);
  var country=slug(d.country_code||d.country),region=slug(d.region),city=slug(d.city);
  if(!country)return;
- var jobs=[hit('ejyoungr-hash-family-tree-country-'+country)];
- if(region)jobs.push(hit('ejyoungr-hash-family-tree-state-'+country+'-'+region));else jobs.push(Promise.resolve(null));
- if(city)jobs.push(hit('ejyoungr-hash-family-tree-city-'+country+'-'+(region?region+'-':'')+city));else jobs.push(Promise.resolve(null));
+ var jobs=[hit(BASE+'-country-'+country)];
+ jobs.push(region?hit(BASE+'-state-'+country+'-'+region):Promise.resolve(null));
+ jobs.push(city?hit(BASE+'-city-'+country+'-'+(region?region+'-':'')+city):Promise.resolve(null));
  return Promise.all(jobs).then(function(v){
-  var parts=[];
-  var clabel=String(d.country_code||d.country||'').replace(/[<>&"]/g,'').slice(0,8);
-  if(v[0]!=null)parts.push(clabel+': '+v[0].toLocaleString());
-  if(region&&v[1]!=null)parts.push(String(d.region).replace(/[<>&"]/g,'').slice(0,40)+': '+v[1].toLocaleString());
-  if(city&&v[2]!=null)parts.push(String(d.city).replace(/[<>&"]/g,'').slice(0,40)+': '+v[2].toLocaleString());
-  loc.textContent=parts.join(' \u00b7 ');
+  var clabel=clean(d.country_code||d.country,8);
+  if(v[0]!=null&&clabel)countryLine=clabel+': '+v[0].toLocaleString();
+  var regionName=clean(d.region),cityName=clean(d.city);
+  if(city&&v[2]!=null){
+   var ckey=BASE+'-city-'+country+'-'+(region?region+'-':'')+city;
+   entries[ckey]={label:regionName?cityName+', '+regionName:cityName,value:v[2]};
+   // A state-only seed for this state (city unknown when seeded) is replaced
+   // by the city line for this visitor; other visitors still see the seed.
+   if(region)delete entries[BASE+'-state-'+country+'-'+region];
+  }else if(region&&v[1]!=null){
+   entries[BASE+'-state-'+country+'-'+region]={label:regionName,value:v[1]};
+  }
+  render();
  });
 }).catch(function(){clearTimeout(t2)});
 })();</script>

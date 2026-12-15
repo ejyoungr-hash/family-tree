@@ -384,7 +384,7 @@ document.addEventListener('click',e=>{
  const el=e.target.closest('[data-id]');if(el&&DATA&&!el.closest('#sheet'))go(+el.dataset.id);
 });
 </script><!-- Visit + location counter (published copy only, no signup). Privacy: visitor IP is sent to ipapi.co for approximate country/state/city only; IP is never stored or displayed here, only aggregate counts per place via countapi. -->
-<div id="view-counter" style="position:fixed;top:6px;left:8px;z-index:99999;font-size:12px;line-height:1.35;color:#888;background:rgba(255,255,255,.85);padding:2px 6px;border-radius:8px;">Views: <span id="view-count">&hellip;</span><div id="view-loc" style="font-size:11px;"></div></div>
+<div id="view-counter" style="position:fixed;bottom:6px;right:8px;text-align:right;z-index:99999;font-size:12px;line-height:1.35;color:#888;background:rgba(255,255,255,.85);padding:2px 6px;border-radius:8px;">Views: <span id="view-count">&hellip;</span><div id="view-loc" style="font-size:11px;"></div></div>
 <script>(function(){
 function hit(key){var c=new AbortController();var t=setTimeout(function(){c.abort()},15000);return fetch('https://countapi.mileshilliard.com/api/v1/hit/'+key,{signal:c.signal}).then(function(r){return r.json()}).then(function(d){clearTimeout(t);return Number(d.value)}).catch(function(){clearTimeout(t);return null})}
 function slug(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60)}
